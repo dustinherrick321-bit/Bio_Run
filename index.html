@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>BioRun 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:#87CEEB;overflow:hidden;font-family:'Segoe UI',sans-serif;touch-action:none;}
+canvas{display:block;width:100vw;height:100dvh;}
+#ui{position:fixed;top:0;left:0;right:0;pointer-events:none;z-index:10;}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:linear-gradient(to bottom,rgba(0,0,0,0.4),transparent);}
+.hud-item{color:#fff;text-align:center;text-shadow:0 2px 4px rgba(0,0,0,0.8);}
+.hud-val{font-size:26px;font-weight:800;line-height:1;}
+.hud-lbl{font-size:10px;letter-spacing:2px;opacity:0.8;text-transform:uppercase;}
+#streak-badge{background:#ff6b00;border-radius:20px;padding:4px 12px;display:none;}
+#feedback{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:900;text-shadow:0 4px 12px rgba(0,0,0,0.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;color:#fff;}
+#feedback.show{opacity:1;}
+/* SCREENS */
+.overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;z-index:30;transition:opacity .4s;}
+.overlay.hidden{opacity:0;pointer-events:none;}
+#start-overlay{background:linear-gradient(160deg,#00b4ff 0%,#0077cc 50%,#005599 100%);}
+#end-overlay{background:linear-gradient(160deg,#1a0a3a,#0a0a1a);}
+.game-logo{font-size:64px;margin-bottom:8px;filter:drop-shadow(0 4px 16px rgba(0,0,0,0.4));}
+.game-title{font-size:52px;font-weight:900;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,0.4);letter-spacing:-1px;line-height:1;}
+.game-sub{font-size:13px;color:rgba(255,255,255,0.8);letter-spacing:3px;text-transform:uppercase;margin:6px 0 28px;}
+.topic-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:32px;max-width:360px;}
+.chip{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);border-radius:20px;color:#fff;font-size:12px;padding:6px 14px;backdrop-filter:blur(4px);}
+.btn-play{background:#fff;color:#0077cc;font-size:20px;font-weight:900;padding:18px 60px;border:none;border-radius:50px;cursor:pointer;letter-spacing:1px;box-shadow:0 8px 30px rgba(0,0,0,0.3);transform:scale(1);transition:transform .1s;width:100%;max-width:300px;}
+.btn-play:active{transform:scale(0.96);}
+.btn-secondary{background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.5);color:#fff;font-size:14px;padding:12px 32px;border-radius:50px;cursor:pointer;margin-top:12px;width:100%;max-width:300px;}
+/* INSTRUCTION HINT */
+#hint{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.5);color:#fff;padding:10px 24px;border-radius:20px;font-size:13px;text-align:center;z-index:10;pointer-events:none;transition:opacity .5s;}
+/* END SCREEN */
+.end-icon{font-size:72px;margin-bottom:8px;}
+.end-title{font-size:40px;font-weight:900;color:#fff;margin-bottom:4px;}
+.end-msg{color:rgba(255,255,255,0.7);font-size:14px;margin-bottom:24px;text-align:center;}
+.stats-row{display:flex;gap:12px;margin-bottom:28px;width:100%;max-width:360px;}
+.stat-card{flex:1;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:16px;padding:14px;text-align:center;backdrop-filter:blur(8px);}
+.stat-card .v{font-size:30px;font-weight:900;color:#00ffaa;}
+.stat-card .l{font-size:10px;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+/* TIPS */
+#tips-overlay{background:#0a0a1a;overflow-y:auto;justify-content:flex-start;padding-top:40px;padding-bottom:40px;}
+.tips-header{font-size:28px;font-weight:900;color:#00ffaa;margin-bottom:4px;}
+.tips-sub{font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:20px;letter-spacing:2px;text-transform:uppercase;}
+.tip-card{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:14px;margin-bottom:12px;overflow:hidden;width:100%;max-width:400px;}
+.tip-head{background:rgba(255,255,255,0.08);padding:10px 14px;font-size:13px;font-weight:700;color:#00ffaa;text-transform:uppercase;letter-spacing:1px;}
+.tip-body{padding:10px 14px;list-style:none;}
+.tip-body li{font-size:13px;color:rgba(255,255,255,0.85);padding:3px 0 3px 16px;position:relative;line-height:1.5;}
+.tip-body li::before{content:"→";position:absolute;left:0;color:#00ffaa;font-size:11px;top:4px;}
+/* MOBILE CONTROLS */
+#mobile-ctrl{position:fixed;bottom:24px;left:0;right:0;display:flex;justify-content:center;gap:40px;z-index:10;pointer-events:auto;}
+.ctrl-btn{width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,0.25);border:2.5px solid rgba(255,255,255,0.6);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(4px);user-select:none;-webkit-user-select:none;}
+.ctrl-btn:active{background:rgba(255,255,255,0.45);}
+</style>
+</head>
+<body>
+
+<!-- START -->
+<div class="overlay" id="start-overlay">
+  <div class="game-logo">🧬</div>
+  <div class="game-title">BioRun 3D</div>
+  <div class="game-sub">Bio Finals Sprint</div>
+  <div style="margin-bottom:20px;width:100%;max-width:320px;">
+    <div style="font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;text-align:center;margin-bottom:10px;">Choose your topic</div>
+    <div style="display:flex;gap:10px;">
+      <button id="mode-genetics" onclick="selectMode('genetics')" style="flex:1;padding:14px 8px;border-radius:14px;border:2px solid #fff;background:#fff;color:#0077cc;font-weight:900;font-size:14px;cursor:pointer;transition:all .15s;">🧬 Genetics</button>
+      <button id="mode-evolution" onclick="selectMode('evolution')" style="flex:1;padding:14px 8px;border-radius:14px;border:2px solid rgba(255,255,255,0.4);background:transparent;color:rgba(255,255,255,0.6);font-weight:700;font-size:14px;cursor:pointer;transition:all .15s;">🌿 Evolution</button>
+      <button id="mode-both" onclick="selectMode('both')" style="flex:1;padding:14px 8px;border-radius:14px;border:2px solid rgba(255,255,255,0.4);background:transparent;color:rgba(255,255,255,0.6);font-weight:700;font-size:14px;cursor:pointer;transition:all .15s;">🔀 Both</button>
+    </div>
+  </div>
+  <div id="start-chips" class="topic-chips">
+    <div class="chip">🔬 Meiosis</div>
+    <div class="chip">🟡 Mendelian Genetics</div>
+    <div class="chip">⚧ Sex-Linked Traits</div>
+    <div class="chip">🔲 Dihybrid Crosses</div>
+    <div class="chip">👨‍👩‍👧 Pedigrees</div>
+  </div>
+  <button class="btn-play" onclick="startGame()">▶ RUN!</button>
+  <button class="btn-secondary" onclick="showTips()">📚 Study Tips</button>
+</div>
+
+<!-- END -->
+<div class="overlay hidden" id="end-overlay" style="justify-content:flex-start;padding-top:32px;overflow-y:auto;">
+  <div class="end-icon" id="end-icon" style="margin-top:0;">💀</div>
+  <div class="end-title" id="end-title">Game Over</div>
+  <div class="end-msg" id="end-msg">Keep studying!</div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="v" id="es">0</div><div class="l">Score</div></div>
+    <div class="stat-card"><div class="v" id="ec">0</div><div class="l">Correct</div></div>
+    <div class="stat-card"><div class="v" id="eb">0</div><div class="l">Best Streak</div></div>
+  </div>
+  <!-- WRONG ANSWERS REVIEW -->
+  <div id="wrong-section" style="display:none;width:100%;max-width:400px;margin-bottom:20px;">
+    <div style="font-size:11px;color:#ff7aa0;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;text-align:center;">⚠️ Review These</div>
+    <div id="wrong-list"></div>
+  </div>
+  <button class="btn-play" onclick="startGame()" style="flex-shrink:0;">Play Again</button>
+  <button class="btn-secondary" onclick="showScreen('start-overlay')" style="flex-shrink:0;margin-bottom:24px;">Main Menu</button>
+</div>
+
+<!-- TIPS -->
+<div class="overlay hidden" id="tips-overlay">
+  <div class="tips-header">📚 Study Tips</div>
+  <div class="tips-sub">CA Bio Finals Quick Reference</div>
+  <div style="display:flex;gap:8px;margin-bottom:16px;width:100%;max-width:400px;">
+    <button onclick="showTipsSection('genetics')" id="tips-tab-genetics" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid #00ffaa;background:#00ffaa;color:#0a0a1a;font-weight:800;font-size:13px;cursor:pointer;">🧬 Genetics</button>
+    <button onclick="showTipsSection('evolution')" id="tips-tab-evolution" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.3);background:transparent;color:rgba(255,255,255,0.6);font-weight:700;font-size:13px;cursor:pointer;">🌿 Evolution</button>
+  </div>
+  <!-- GENETICS SECTION -->
+  <div id="tips-genetics" style="width:100%;max-width:400px;">
+    <div class="tip-card">
+      <div class="tip-head">🔬 Meiosis</div>
+      <ul class="tip-body">
+        <li>Meiosis makes gametes — 4 haploid (n) cells from 1 diploid (2n)</li>
+        <li>Meiosis I = reduction division — separates homologous pairs</li>
+        <li>Meiosis II = separates sister chromatids (like mitosis)</li>
+        <li>Crossing over in Prophase I creates genetic variation (chiasmata)</li>
+        <li>Independent assortment occurs in Metaphase I</li>
+        <li>Mitosis makes 2 identical diploid cells; meiosis makes 4 unique haploid cells</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🟡 Mendelian Genetics</div>
+      <ul class="tip-body">
+        <li>Bb × Bb → 3:1 phenotype ratio (3 dominant : 1 recessive)</li>
+        <li>Test cross = unknown dominant × homozygous recessive (bb)</li>
+        <li>Incomplete dominance: blend of traits (red + white = pink)</li>
+        <li>Codominance: both alleles fully expressed (AB blood type)</li>
+        <li>Law of Segregation: allele pairs separate during gamete formation</li>
+        <li>Phenotype = physical appearance; Genotype = allele combination</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">⚧ Sex-Linked Traits</div>
+      <ul class="tip-body">
+        <li>Males (XY) only need ONE recessive X allele to show X-linked trait</li>
+        <li>Carrier female = X^B X^b — doesn't show trait, can pass it on</li>
+        <li>Affected dad CANNOT pass X-linked recessive to sons (sons get Y from dad)</li>
+        <li>All daughters of affected dad get his X — all become carriers</li>
+        <li>Y-linked traits pass from father to ALL sons only</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🔲 Dihybrid Crosses</div>
+      <ul class="tip-body">
+        <li>AaBb × AaBb → 9:3:3:1 ratio using a 16-box Punnett square</li>
+        <li>AaBb parent makes 4 gamete types: AB, Ab, aB, ab</li>
+        <li>9 = dominant both; 3 = dominant A recessive b; 3 = recessive a dominant B; 1 = recessive both</li>
+        <li>Independent assortment: genes on different chromosomes sort independently</li>
+        <li>Linked genes (same chromosome) break the 9:3:3:1 ratio</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">👨‍👩‍👧 Pedigrees</div>
+      <ul class="tip-body">
+        <li>Filled shape = affected; Open shape = unaffected</li>
+        <li>Square = male; Circle = female; Horizontal line = mating pair</li>
+        <li>Two unaffected parents with affected child → autosomal recessive</li>
+        <li>Trait in every generation → likely dominant</li>
+        <li>Trait skips generations → likely recessive</li>
+        <li>More males affected → likely X-linked recessive</li>
+        <li>All daughters of affected dad are carriers → X-linked</li>
+      </ul>
+    </div>
+  </div>
+  <!-- EVOLUTION SECTION -->
+  <div id="tips-evolution" style="display:none;width:100%;max-width:400px;">
+    <div class="tip-card">
+      <div class="tip-head">🌿 Natural Selection</div>
+      <ul class="tip-body">
+        <li>Natural selection: individuals with favorable traits survive and reproduce more</li>
+        <li>Requires: variation, heritability, differential survival/reproduction</li>
+        <li>Fitness = ability to survive AND reproduce in a given environment</li>
+        <li>Adaptations are heritable traits that increase fitness</li>
+        <li>Selection acts on phenotype, but evolution changes allele frequencies</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🧪 Hardy-Weinberg Equilibrium</div>
+      <ul class="tip-body">
+        <li>p + q = 1 (allele frequencies); p² + 2pq + q² = 1 (genotype frequencies)</li>
+        <li>p² = homozygous dominant; 2pq = heterozygous; q² = homozygous recessive</li>
+        <li>HWE requires: no mutation, no migration, large population, random mating, no selection</li>
+        <li>If a population is NOT in HWE → evolution is occurring</li>
+        <li>Use q² to find recessive allele frequency from phenotype data</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🎲 Genetic Drift</div>
+      <ul class="tip-body">
+        <li>Genetic drift = random changes in allele frequency (not selection)</li>
+        <li>Bottleneck effect: population crash reduces genetic diversity</li>
+        <li>Founder effect: small group starts new population, loses variation</li>
+        <li>Drift has biggest effect in SMALL populations</li>
+        <li>Can fix or eliminate alleles purely by chance</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🔀 Gene Flow & Mutation</div>
+      <ul class="tip-body">
+        <li>Gene flow = movement of alleles between populations (migration)</li>
+        <li>Gene flow reduces differences between populations</li>
+        <li>Mutations are the ultimate source of all new alleles</li>
+        <li>Most mutations are neutral; some are harmful, rarely beneficial</li>
+        <li>Mutation alone causes very slow evolution</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">🌍 Speciation & Macroevolution</div>
+      <ul class="tip-body">
+        <li>Speciation = formation of new species (reproductive isolation)</li>
+        <li>Allopatric speciation: geographic barrier separates population</li>
+        <li>Sympatric speciation: new species form without geographic separation</li>
+        <li>Reproductive isolation: prezygotic (before mating) or postzygotic (after)</li>
+        <li>Convergent evolution: unrelated species evolve similar traits (e.g. wings)</li>
+        <li>Divergent evolution: related species become more different over time</li>
+        <li>Analogous structures = same function, different origin; Homologous = same origin</li>
+      </ul>
+    </div>
+    <div class="tip-card">
+      <div class="tip-head">📊 Types of Natural Selection</div>
+      <ul class="tip-body">
+        <li>Directional selection: one extreme phenotype favored — shifts the curve</li>
+        <li>Stabilizing selection: intermediate phenotype favored — narrows the curve</li>
+        <li>Disruptive selection: both extremes favored — splits the curve</li>
+        <li>Sexual selection: traits that improve mating success (peacock tail)</li>
+        <li>Stabilizing = most common in stable environments</li>
+      </ul>
+    </div>
+  </div>
+  <button class="btn-secondary" style="margin-top:20px;margin-bottom:8px;max-width:300px;flex-shrink:0;" onclick="showScreen('start-overlay')">← Back</button>
+</div>
+
+<!-- HUD -->
+<div id="ui">
+  <div id="hud">
+    <div class="hud-item">
+      <div class="hud-val" id="score-v">0</div>
+      <div class="hud-lbl">Score</div>
+    </div>
+    <div class="hud-item" id="streak-badge">
+      <div class="hud-val" id="streak-v">🔥 0x</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-val" id="lives-v">❤️❤️❤️</div>
+      <div class="hud-lbl">Lives</div>
+    </div>
+  </div>
+  <!-- QUESTION BANNER -->
+  <div id="q-banner" style="display:none;margin:0 12px 0;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);border-radius:14px;padding:10px 16px;text-align:center;border:1.5px solid rgba(255,255,255,0.25);">
+    <div id="q-topic-hud" style="font-size:10px;color:#7dd3fc;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px;"></div>
+    <div id="q-text-hud" style="font-size:15px;font-weight:700;color:#fff;line-height:1.35;"></div>
+  </div>
+</div>
+
+<div id="feedback"></div>
+<div id="hint" style="opacity:0"></div>
+<div id="mobile-ctrl" style="display:none;">
+  <div class="ctrl-btn" id="left-btn">◀</div>
+  <div class="ctrl-btn" id="right-btn">▶</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// QUESTIONS
+// ============================================================
+const QUESTIONS_GENETICS=[
+  {topic:"Meiosis",q:"How many haploid cells does meiosis produce?",w:"2",r:"4",ex:"Meiosis produces 4 unique haploid (n) cells from 1 diploid (2n) cell."},
+  {topic:"Meiosis",q:"Which division separates homologous chromosomes?",w:"Meiosis II",r:"Meiosis I",ex:"Meiosis I is the reduction division — it separates homologous pairs."},
+  {topic:"Meiosis",q:"Crossing over creates genetic variation and occurs in:",w:"Metaphase I",r:"Prophase I",ex:"Crossing over (chiasmata) happens during Prophase I of meiosis."},
+  {topic:"Meiosis",q:"Cells after Meiosis I are:",w:"Diploid (2n)",r:"Haploid (n)",ex:"After Meiosis I the cells contain only one chromosome from each homologous pair — they are haploid."},
+  {topic:"Meiosis",q:"Meiosis II is most similar to:",w:"Fertilization",r:"Mitosis",ex:"Meiosis II separates sister chromatids just like mitosis does."},
+  {topic:"Meiosis",q:"Independent assortment occurs during:",w:"Prophase I",r:"Metaphase I",ex:"During Metaphase I, homologous pairs line up randomly at the metaphase plate — this is independent assortment."},
+  {topic:"Meiosis",q:"Mitosis produces ___ identical diploid cells.",w:"4",r:"2",ex:"Mitosis produces 2 genetically identical diploid daughter cells."},
+  {topic:"Meiosis",q:"What separates in Anaphase I?",w:"Sister chromatids",r:"Homologous chromosomes",ex:"In Anaphase I, homologous chromosomes are pulled to opposite poles."},
+  {topic:"Mendelian Genetics",q:"Bb × Bb cross: fraction with dominant phenotype?",w:"1/4",r:"3/4",ex:"A Bb×Bb cross gives BB, Bb, Bb, bb — 3 out of 4 show the dominant phenotype."},
+  {topic:"Mendelian Genetics",q:"Homozygous recessive genotype for gene B:",w:"BB",r:"bb",ex:"Homozygous recessive = two recessive alleles = bb."},
+  {topic:"Mendelian Genetics",q:"A test cross uses which test parent?",w:"Homozygous dominant",r:"Homozygous recessive",ex:"A test cross uses a homozygous recessive parent (bb) to reveal the unknown genotype."},
+  {topic:"Mendelian Genetics",q:"Red × white = pink. This demonstrates:",w:"Codominance",r:"Incomplete dominance",ex:"Neither allele is fully dominant — the result is a blend (pink), showing incomplete dominance."},
+  {topic:"Mendelian Genetics",q:"Type AB blood is an example of:",w:"Incomplete dominance",r:"Codominance",ex:"In AB blood type, both A and B antigens are fully expressed — codominance."},
+  {topic:"Mendelian Genetics",q:"The Law of Segregation says allele pairs:",w:"Blend during gametes",r:"Separate during gametes",ex:"Allele pairs segregate (separate) during gamete formation — each gamete gets only one allele."},
+  {topic:"Mendelian Genetics",q:"Bb × bb produces offspring ratio:",w:"3:1",r:"1:1 Bb to bb",ex:"Bb × bb gives Bb and bb in equal numbers — a 1:1 ratio."},
+  {topic:"Mendelian Genetics",q:"Physical appearance of an organism is its:",w:"Genotype",r:"Phenotype",ex:"Phenotype = what you see (physical appearance). Genotype = the allele combination."},
+  {topic:"Mendelian Genetics",q:"Two identical alleles = ___",w:"Heterozygous",r:"Homozygous",ex:"Homozygous means having two identical alleles (BB or bb)."},
+  {topic:"Sex-Linked Traits",q:"Carrier female for X-linked trait × normal male. Fraction of SONS affected?",w:"1/4",r:"1/2",ex:"She's X^B X^b. Her sons get either X^B or X^b (50/50). All sons who get X^b are affected — so 1/2 of sons."},
+  {topic:"Sex-Linked Traits",q:"Why are X-linked recessive traits more common in males?",w:"Males have two X chromosomes",r:"Males only have one X chromosome",ex:"Males are XY — they have only one X, so one recessive allele is enough to show the trait."},
+  {topic:"Sex-Linked Traits",q:"Can an affected father pass X-linked trait to his sons?",w:"Yes, 50% chance",r:"No — sons get Y from dad",ex:"Sons get their Y chromosome from dad and their X from mom — so dad's X-linked trait cannot go to sons."},
+  {topic:"Sex-Linked Traits",q:"Affected male (X^h Y) × normal female (X^H X^H). Daughters are:",w:"All affected",r:"All carriers (X^H X^h)",ex:"All daughters get X^h from dad and X^H from mom — making all daughters carriers."},
+  {topic:"Sex-Linked Traits",q:"Y-linked traits are passed from:",w:"Mother to all children",r:"Father to all sons",ex:"Y-linked traits pass from father to ALL sons (and only sons, since they inherit the Y)."},
+  {topic:"Sex-Linked Traits",q:"A trait affecting mostly males skipping generations is likely:",w:"Autosomal dominant",r:"X-linked recessive",ex:"X-linked recessive affects males more (they only need one recessive X) and can skip generations via carrier females."},
+  {topic:"Dihybrid Crosses",q:"AaBb × AaBb classic offspring ratio:",w:"3:1",r:"9:3:3:1",ex:"A dihybrid cross of two heterozygotes gives the famous 9:3:3:1 ratio in a 16-box Punnett square."},
+  {topic:"Dihybrid Crosses",q:"How many boxes in a dihybrid Punnett square?",w:"4",r:"16",ex:"Each parent makes 4 gamete types (AB, Ab, aB, ab) → 4×4 = 16-box grid."},
+  {topic:"Dihybrid Crosses",q:"Gametes produced by an AaBb individual:",w:"AB and ab only",r:"AB, Ab, aB, ab",ex:"Independent assortment gives 4 gamete types: AB, Ab, aB, ab in equal proportions."},
+  {topic:"Dihybrid Crosses",q:"In 9:3:3:1, how many show BOTH recessive traits (out of 16)?",w:"3",r:"1",ex:"Only 1 out of 16 offspring (aabb) shows both recessive traits."},
+  {topic:"Dihybrid Crosses",q:"Independent assortment applies when genes are on:",w:"The same chromosome",r:"Different chromosomes",ex:"Genes on different (non-homologous) chromosomes assort independently."},
+  {topic:"Dihybrid Crosses",q:"In 9:3:3:1, the '9' represents:",w:"Both recessive traits",r:"Dominant for both traits",ex:"9 offspring are dominant for both traits (A_B_)."},
+  {topic:"Dihybrid Crosses",q:"Linked genes on the same chromosome do NOT follow:",w:"Law of Segregation",r:"9:3:3:1 ratio",ex:"Linked genes travel together and break the expected 9:3:3:1 independent assortment ratio."},
+  {topic:"Pedigrees",q:"In a pedigree, a filled square represents:",w:"Unaffected male",r:"Affected male",ex:"Squares = males. Filled = affected. So a filled square = affected male."},
+  {topic:"Pedigrees",q:"Two unaffected parents have an affected child. Trait is likely:",w:"Autosomal dominant",r:"Autosomal recessive",ex:"If both parents are unaffected but carry a recessive allele, they can have an affected (homozygous recessive) child."},
+  {topic:"Pedigrees",q:"A trait appearing in every generation is likely:",w:"Autosomal recessive",r:"Autosomal dominant",ex:"Dominant traits appear in every generation because at least one parent is usually affected."},
+  {topic:"Pedigrees",q:"An open circle in a pedigree represents:",w:"Affected female",r:"Unaffected female",ex:"Circles = females. Open = unaffected. Filled = affected."},
+  {topic:"Pedigrees",q:"All daughters of an affected father are carriers. Trait is:",w:"Autosomal recessive",r:"X-linked recessive",ex:"If all daughters of an affected father are carriers, he gave his X^h to every daughter — X-linked."},
+  {topic:"Pedigrees",q:"A trait skipping generations is most likely:",w:"Dominant",r:"Recessive",ex:"Recessive traits can be hidden in heterozygous carriers and skip generations."},
+  {topic:"Pedigrees",q:"A horizontal line between a circle and square in a pedigree means:",w:"They are siblings",r:"They are a mating pair",ex:"A horizontal line connecting a male and female represents a mating (reproductive) pair."},
+];
+
+const QUESTIONS_EVOLUTION=[
+  {topic:"Natural Selection",q:"Natural selection requires variation, heritability, and:",w:"Random mating",r:"Differential survival/reproduction",ex:"Natural selection acts when individuals with favorable traits survive and reproduce more."},
+  {topic:"Natural Selection",q:"Biological fitness is best defined as:",w:"Physical strength of an organism",r:"Ability to survive AND reproduce",ex:"Fitness is about passing on genes — surviving AND reproducing successfully."},
+  {topic:"Natural Selection",q:"Adaptations are traits that:",w:"Appear randomly in a population",r:"Increase fitness in an environment",ex:"Adaptations are heritable traits shaped by natural selection that improve survival and reproduction."},
+  {topic:"Natural Selection",q:"Natural selection acts on ___, but evolution changes ___.",w:"Genotype; phenotype",r:"Phenotype; allele frequencies",ex:"Selection sees the phenotype, but the result is a shift in the population's allele frequencies."},
+  {topic:"Natural Selection",q:"Which type of selection favors the intermediate phenotype?",w:"Directional",r:"Stabilizing",ex:"Stabilizing selection removes extremes and keeps the middle — common in stable environments."},
+  {topic:"Natural Selection",q:"Directional selection causes the population curve to:",w:"Split into two peaks",r:"Shift toward one extreme",ex:"Directional selection favors one extreme phenotype, shifting the population curve in that direction."},
+  {topic:"Natural Selection",q:"Disruptive selection favors:",w:"The average phenotype",r:"Both extreme phenotypes",ex:"Disruptive selection removes the middle and keeps both extremes, potentially leading to speciation."},
+  {topic:"Natural Selection",q:"Sexual selection leads to traits that improve:",w:"Survival from predators",r:"Mating success",ex:"Sexual selection favors traits that attract mates, even if they reduce survival (e.g. peacock tails)."},
+  {topic:"Hardy-Weinberg",q:"In Hardy-Weinberg, p + q = 1. What do p and q represent?",w:"Genotype frequencies",r:"Allele frequencies",ex:"p = frequency of dominant allele; q = frequency of recessive allele. They must add to 1."},
+  {topic:"Hardy-Weinberg",q:"The Hardy-Weinberg equation p² + 2pq + q² = 1 gives:",w:"Allele frequencies",r:"Genotype frequencies",ex:"p² = homozygous dominant; 2pq = heterozygous; q² = homozygous recessive."},
+  {topic:"Hardy-Weinberg",q:"To find the recessive allele frequency from phenotype data, use:",w:"p²",r:"q² (square root of recessive frequency)",ex:"q² = frequency of recessive phenotype. Take the square root to get q, then p = 1 - q."},
+  {topic:"Hardy-Weinberg",q:"A population IS evolving if it is:",w:"In Hardy-Weinberg equilibrium",r:"NOT in Hardy-Weinberg equilibrium",ex:"HWE describes a non-evolving population. Any deviation means allele frequencies are changing = evolution."},
+  {topic:"Hardy-Weinberg",q:"Which condition is NOT required for Hardy-Weinberg equilibrium?",w:"No selection",r:"Small population size",ex:"HWE requires large population size. Small populations are subject to genetic drift, which causes evolution."},
+  {topic:"Hardy-Weinberg",q:"If q² = 0.09, what is q?",w:"0.81",r:"0.3",ex:"q = square root of 0.09 = 0.3. Then p = 1 - 0.3 = 0.7."},
+  {topic:"Genetic Drift",q:"Genetic drift has the greatest effect in:",w:"Large populations",r:"Small populations",ex:"In small populations, random chance has a much bigger effect on allele frequencies than in large ones."},
+  {topic:"Genetic Drift",q:"The bottleneck effect occurs when:",w:"A small group founds a new population",r:"A population crashes and loses genetic diversity",ex:"A bottleneck dramatically reduces population size, leaving survivors with reduced genetic variation."},
+  {topic:"Genetic Drift",q:"The founder effect occurs when:",w:"A population crashes due to disease",r:"A small group colonizes a new area",ex:"Founders carry only a subset of the original population's alleles, reducing genetic diversity."},
+  {topic:"Genetic Drift",q:"Genetic drift can cause allele frequencies to change:",w:"Only due to natural selection",r:"By random chance, regardless of fitness",ex:"Drift is random — alleles can be lost or fixed by chance alone, unrelated to their adaptive value."},
+  {topic:"Gene Flow & Mutation",q:"Gene flow between populations tends to:",w:"Increase differences between populations",r:"Reduce genetic differences between populations",ex:"Gene flow moves alleles between populations, making them more similar to each other."},
+  {topic:"Gene Flow & Mutation",q:"The ultimate source of all new alleles is:",w:"Natural selection",r:"Mutation",ex:"Mutations create new alleles. Selection, drift, and gene flow then change their frequencies."},
+  {topic:"Gene Flow & Mutation",q:"Most mutations are:",w:"Beneficial to the organism",r:"Neutral (no effect on fitness)",ex:"Most mutations occur in non-coding regions or cause no significant change in protein function."},
+  {topic:"Speciation",q:"Allopatric speciation requires:",w:"No geographic barrier",r:"A geographic barrier separating populations",ex:"Allopatric = 'other country' — a physical barrier prevents gene flow, allowing divergence."},
+  {topic:"Speciation",q:"Sympatric speciation occurs:",w:"After a geographic barrier forms",r:"Without geographic separation",ex:"Sympatric speciation happens in the same area, often via polyploidy in plants or ecological isolation."},
+  {topic:"Speciation",q:"Prezygotic isolation prevents:",w:"Survival of hybrids",r:"Mating or fertilization",ex:"Prezygotic barriers stop reproduction before a zygote forms (habitat, timing, behavior, mechanical, gametic)."},
+  {topic:"Speciation",q:"Convergent evolution produces:",w:"Homologous structures",r:"Analogous structures",ex:"Analogous structures have the same function but different evolutionary origins — convergent evolution."},
+  {topic:"Speciation",q:"Homologous structures indicate:",w:"Convergent evolution",r:"Common ancestry (divergent evolution)",ex:"Homologous structures share the same origin — evidence of common ancestry even if functions differ."},
+  {topic:"Speciation",q:"Which is the best evidence of evolution?",w:"Analogous structures between unrelated species",r:"Homologous DNA sequences across species",ex:"Shared DNA sequences, especially in conserved genes, show common ancestry more directly than anatomy."},
+];
+
+let gameMode='genetics'; // 'genetics', 'evolution', 'both'
+let QUESTIONS=QUESTIONS_GENETICS; // active question pool
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let score=0,streak=0,bestStreak=0,lives=3,correctCount=0;
+let wrongList=[]; // tracks wrong answers for end-screen review
+let gameRunning=false,questionActive=false;
+let usedQ=[],currentQ=null;
+let pendingCorrect=null;
+
+// ============================================================
+// THREE.JS SETUP
+// ============================================================
+const W=window.innerWidth,H=window.innerHeight;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x87CEEB);
+document.body.insertBefore(renderer.domElement,document.body.firstChild);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x87CEEB,60,140);
+
+const camera=new THREE.PerspectiveCamera(65,W/H,0.1,200);
+camera.position.set(0,4.5,10);
+camera.lookAt(0,1.5,0);
+
+// LIGHTS
+const ambient=new THREE.AmbientLight(0xffffff,0.6);
+scene.add(ambient);
+const sun=new THREE.DirectionalLight(0xfffaee,1.2);
+sun.position.set(20,40,20);
+sun.castShadow=true;
+sun.shadow.mapSize.width=1024;
+sun.shadow.mapSize.height=1024;
+sun.shadow.camera.near=0.1;
+sun.shadow.camera.far=120;
+sun.shadow.camera.left=-40;
+sun.shadow.camera.right=40;
+sun.shadow.camera.top=40;
+sun.shadow.camera.bottom=-40;
+scene.add(sun);
+
+// ============================================================
+// TRACK
+// ============================================================
+const TRACK_W=12, TRACK_LEN=400;
+const trackGeo=new THREE.PlaneGeometry(TRACK_W,TRACK_LEN);
+const trackMat=new THREE.MeshLambertMaterial({color:0xf5f5f5});
+const track=new THREE.Mesh(trackGeo,trackMat);
+track.rotation.x=-Math.PI/2;
+track.position.z=-TRACK_LEN/2+10;
+track.receiveShadow=true;
+scene.add(track);
+
+// Lane lines
+for(let i=-1;i<=1;i++){
+  const lg=new THREE.PlaneGeometry(0.12,TRACK_LEN);
+  const lm=new THREE.MeshLambertMaterial({color:0xdddddd});
+  const lmesh=new THREE.Mesh(lg,lm);
+  lmesh.rotation.x=-Math.PI/2;
+  lmesh.position.set(i*4,0.01,-TRACK_LEN/2+10);
+  scene.add(lmesh);
+}
+
+// GROUND (grass sides)
+const groundGeo=new THREE.PlaneGeometry(300,TRACK_LEN);
+const groundMat=new THREE.MeshLambertMaterial({color:0x5dbf5d});
+const ground=new THREE.Mesh(groundGeo,groundMat);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-0.05;
+scene.add(ground);
+
+// SKY DOME
+const skyGeo=new THREE.SphereGeometry(150,16,8);
+const skyMat=new THREE.MeshBasicMaterial({color:0x87CEEB,side:THREE.BackSide});
+scene.add(new THREE.Mesh(skyGeo,skyMat));
+
+// Clouds
+function makeCloud(x,y,z){
+  const g=new THREE.Group();
+  [[0,0,0,2.5],[2,0.5,0,2],[-2,0.3,0,2],[0,0.8,0,1.8]].forEach(([cx,cy,cz,r])=>{
+    const m=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),new THREE.MeshBasicMaterial({color:0xffffff}));
+    m.position.set(cx,cy,cz);
+    g.add(m);
+  });
+  g.position.set(x,y,z);
+  scene.add(g);
+  return g;
+}
+const clouds=[];
+for(let i=0;i<8;i++) clouds.push(makeCloud((Math.random()-0.5)*120,18+Math.random()*10,-i*20));
+
+// ============================================================
+// CHARACTER
+// ============================================================
+function buildCharacter(){
+  const g=new THREE.Group();
+  // body
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.9,1.2,0.7),new THREE.MeshLambertMaterial({color:0x4f8ef7}));
+  body.position.y=0.6; body.castShadow=true; g.add(body);
+  // head
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,10),new THREE.MeshLambertMaterial({color:0xffd0a0}));
+  head.position.y=1.65; head.castShadow=true; g.add(head);
+  // hair
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(0.46,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x3a2010}));
+  hair.position.y=1.65; g.add(hair);
+  // eyes
+  [-0.15,0.15].forEach(ex=>{
+    const e=new THREE.Mesh(new THREE.SphereGeometry(0.07,6,6),new THREE.MeshLambertMaterial({color:0x111111}));
+    e.position.set(ex,1.7,0.42); g.add(e);
+  });
+  // backpack
+  const bp=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.8,0.35),new THREE.MeshLambertMaterial({color:0x22bb77}));
+  bp.position.set(0,0.7,-0.48); g.add(bp);
+  // DNA pin on backpack
+  const pin=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.04,8),new THREE.MeshLambertMaterial({color:0xff4488}));
+  pin.position.set(0,0.9,-0.66); pin.rotation.x=Math.PI/2; g.add(pin);
+  // legs
+  const legL=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.8,0.35),new THREE.MeshLambertMaterial({color:0x2255cc}));
+  legL.position.set(-0.27,-0.4,0); g.add(legL);
+  const legR=legL.clone(); legR.position.x=0.27; g.add(legR);
+  g._legL=legL; g._legR=legR; g._body=body; g._head=head;
+  return g;
+}
+const character=buildCharacter();
+character.position.set(0,0,5);
+scene.add(character);
+
+// Target X positions for lanes: left=-3.5, center=0, right=3.5
+let charTargetX=0;
+let charLane=1; // 0=left,1=center,2=right (for 2-gate layout, just left/right = 0,2)
+const LANES=[-3.5,3.5]; // two gate lanes
+
+// ============================================================
+// GATES / OBSTACLES
+// ============================================================
+let gates=[];
+let obstacles=[];
+let gateZ=-50; // spawn Z for next gate
+
+function getQ(){
+  if(usedQ.length>=QUESTIONS.length) usedQ=[];
+  const pool=QUESTIONS.filter((_,i)=>!usedQ.includes(i));
+  const idx=QUESTIONS.indexOf(pool[Math.floor(Math.random()*pool.length)]);
+  usedQ.push(idx);
+  return QUESTIONS[idx];
+}
+
+function spawnGate(z){
+  const q=getQ();
+  currentQ=q;
+  // randomly pick which side is correct
+  const correctSide=Math.random()<0.5?0:1;
+  pendingCorrect=correctSide;
+  const wrongSide=1-correctSide;
+  const answers=[null,null];
+  answers[correctSide]=q.r; // correct
+  answers[wrongSide]=q.w;   // wrong
+
+  const gateGroup=new THREE.Group();
+  gateGroup.userData={q,correctSide,answered:false,z,answers};
+
+  // Post pillars
+  [-6,6].forEach(x=>{
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,6,8),new THREE.MeshLambertMaterial({color:0xffa500}));
+    post.position.set(x,3,0);
+    post.castShadow=true;
+    gateGroup.add(post);
+  });
+  // Top bar
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(12.5,0.35,0.35),new THREE.MeshLambertMaterial({color:0xff8800}));
+  bar.position.set(0,5.8,0);
+  gateGroup.add(bar);
+
+  // Gate panels — uniform steel-blue, no colour hints
+  const GATE_PANEL_W=4.5, GATE_PANEL_H=3.5;
+
+  [0,1].forEach(side=>{
+    const isCorrect=(side===correctSide);
+    const panelX=LANES[side];
+
+    // Panel — same blue both sides
+    const pGeo=new THREE.BoxGeometry(GATE_PANEL_W,GATE_PANEL_H,0.18);
+    const pMat=new THREE.MeshLambertMaterial({color:0x3a8fc4});
+    const panel=new THREE.Mesh(pGeo,pMat);
+    panel.position.set(panelX,2.5,0);
+    panel.castShadow=true;
+    panel.userData={isCorrect,side};
+    gateGroup.add(panel);
+    gateGroup['panel'+side]=panel;
+    gateGroup['panelMat'+side]=pMat;
+
+    // Sign canvas — blue background, white text
+    const canvas2d=document.createElement('canvas');
+    canvas2d.width=256; canvas2d.height=128;
+    const ctx2=canvas2d.getContext('2d');
+    ctx2.fillStyle='#1d6a9e';
+    ctx2.fillRect(0,0,256,128);
+    ctx2.fillStyle='#5ab4e8';
+    ctx2.fillRect(4,4,248,120);
+    ctx2.fillStyle='#ffffff';
+    ctx2.font='bold 34px sans-serif';
+    ctx2.textAlign='center';
+    ctx2.textBaseline='middle';
+    const txt=answers[side];
+    const words=txt.split(' ');
+    let lines=[],cur='';
+    for(const w of words){ if(ctx2.measureText((cur?cur+' ':'')+w).width>230){if(cur)lines.push(cur);cur=w;}else{cur=(cur?cur+' ':'')+w;} }
+    if(cur)lines.push(cur);
+    const lh=36, startY=64-(lines.length-1)*lh/2;
+    lines.forEach((l,i)=>ctx2.fillText(l,128,startY+i*lh));
+
+    const tex=new THREE.CanvasTexture(canvas2d);
+    const signGeo=new THREE.PlaneGeometry(GATE_PANEL_W-0.3,GATE_PANEL_H-0.3);
+    const signMat=new THREE.MeshBasicMaterial({map:tex,transparent:true});
+    const sign=new THREE.Mesh(signGeo,signMat);
+    sign.position.set(panelX,2.5,0.12);
+    gateGroup.add(sign);
+    gateGroup['sign'+side]=sign;
+  });
+
+  // Question label at top
+  const qCanvas=document.createElement('canvas');
+  qCanvas.width=512; qCanvas.height=80;
+  const qCtx=qCanvas.getContext('2d');
+  qCtx.fillStyle='rgba(0,0,0,0)';
+  qCtx.fillRect(0,0,512,80);
+  qCtx.fillStyle='#fff';
+  qCtx.font='bold 22px sans-serif';
+  qCtx.textAlign='center';
+  qCtx.textBaseline='middle';
+  // wrap
+  const qwords=q.q.split(' ');
+  let qlines=[],qcur='';
+  for(const w of qwords){ if(qCtx.measureText((qcur?qcur+' ':'')+w).width>490){if(qcur)qlines.push(qcur);qcur=w;}else{qcur=(qcur?qcur+' ':'')+w;} }
+  if(qcur)qlines.push(qcur);
+  qlines.forEach((l,i)=>qCtx.fillText(l,256,26+i*28));
+  const qTex=new THREE.CanvasTexture(qCanvas);
+  const qSign=new THREE.Mesh(new THREE.PlaneGeometry(10,1.4),new THREE.MeshBasicMaterial({map:qTex,transparent:true}));
+  qSign.position.set(0,6.8,0);
+  gateGroup.add(qSign);
+
+  // Topic badge
+  const tCanvas=document.createElement('canvas');
+  tCanvas.width=320; tCanvas.height=48;
+  const tCtx=tCanvas.getContext('2d');
+  tCtx.fillStyle='rgba(255,255,255,0.9)';
+  tCtx.roundRect(0,0,320,48,24);
+  tCtx.fill();
+  tCtx.fillStyle='#0055aa';
+  tCtx.font='bold 20px sans-serif';
+  tCtx.textAlign='center';
+  tCtx.textBaseline='middle';
+  tCtx.fillText(q.topic,160,24);
+  const tTex=new THREE.CanvasTexture(tCanvas);
+  const tSign=new THREE.Mesh(new THREE.PlaneGeometry(4,0.75),new THREE.MeshBasicMaterial({map:tTex,transparent:true}));
+  tSign.position.set(0,8,0);
+  gateGroup.add(tSign);
+
+  gateGroup.position.z=z;
+  scene.add(gateGroup);
+  gates.push(gateGroup);
+
+  // If this is the nearest unanswered gate, show question in HUD
+  updateQuestionBanner();
+  return gateGroup;
+}
+
+function updateQuestionBanner(){
+  // Find the nearest gate ahead (most positive z that's still not answered)
+  const upcoming=gates.filter(g=>!g.userData.answered).sort((a,b)=>b.position.z-a.position.z);
+  const next=upcoming[0];
+  const banner=document.getElementById('q-banner');
+  if(!banner) return;
+  if(next && gameRunning){
+    document.getElementById('q-topic-hud').textContent=next.userData.q.topic;
+    document.getElementById('q-text-hud').textContent=next.userData.q.q;
+    banner.style.display='block';
+  } else {
+    banner.style.display='none';
+  }
+}
+
+// Spawn static decorative obstacles between gates
+function spawnDeco(z){
+  // Floating DNA helices on sides
+  const colors=[0xff88aa,0x88aaff,0xffaa44,0x44ffaa];
+  [-7,-8.5,7,8.5].forEach((x,i)=>{
+    const h=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.12,8,16),new THREE.MeshLambertMaterial({color:colors[i%colors.length]}));
+    h.position.set(x,1.5+Math.random()*2,z+Math.random()*10);
+    h.rotation.x=Math.PI/2;
+    scene.add(h);
+    obstacles.push({mesh:h,z:h.position.z,type:'deco'});
+  });
+}
+
+// ============================================================
+// PARTICLES
+// ============================================================
+let particles3d=[];
+function burst3d(pos,color,n=20){
+  for(let i=0;i<n;i++){
+    const m=new THREE.Mesh(
+      new THREE.SphereGeometry(0.12+Math.random()*0.12,4,4),
+      new THREE.MeshBasicMaterial({color})
+    );
+    m.position.copy(pos);
+    const vx=(Math.random()-0.5)*6;
+    const vy=2+Math.random()*4;
+    const vz=(Math.random()-0.5)*6;
+    scene.add(m);
+    particles3d.push({mesh:m,vx,vy,vz,life:40});
+  }
+}
+
+// ============================================================
+// GAME VARIABLES
+// ============================================================
+let speed=0.18; // units per frame
+let worldZ=0;   // how far we've traveled (camera tracks character)
+let nextGateAt=-40;
+let lastGateZ=-40;
+let animFrame=0;
+let lastTime=0;
+let movingLeft=false,movingRight=false;
+let charX=0; // actual char X
+let collisionCooldown=0;
+let gameLoopId=null;
+
+// ============================================================
+// SCREEN HELPERS
+// ============================================================
+function showScreen(id){
+  document.querySelectorAll('.overlay').forEach(o=>o.classList.add('hidden'));
+  const el=document.getElementById(id);
+  if(el) el.classList.remove('hidden');
+}
+function showTips(){ showScreen('tips-overlay'); }
+
+function updateHUD(){
+  document.getElementById('score-v').textContent=score;
+  document.getElementById('streak-v').textContent=`🔥 ${streak}x`;
+  const sb=document.getElementById('streak-badge');
+  sb.style.display=streak>=2?'block':'none';
+  const hearts=['','❤️','❤️❤️','❤️❤️❤️'];
+  document.getElementById('lives-v').textContent=hearts[Math.max(0,lives)]||'💀';
+}
+
+function showFeedback(msg,dur=1000){
+  const el=document.getElementById('feedback');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),dur);
+}
+
+// ============================================================
+// MAIN GAME LOOP
+// ============================================================
+function gameLoop(ts){
+  if(!gameRunning){renderer.render(scene,camera);return;}
+  gameLoopId=requestAnimationFrame(gameLoop);
+  const dt=Math.min((ts-lastTime)/16.67,3);
+  lastTime=ts;
+  animFrame++;
+
+  // Move world (shift character forward = gates come toward us)
+  const move=speed*dt;
+  worldZ+=move;
+
+  // Animate character
+  character.position.z=5; // stays at z=5 visually
+  // Leg swing
+  character._legL.rotation.x=Math.sin(animFrame*0.18)*0.6;
+  character._legR.rotation.x=-Math.sin(animFrame*0.18)*0.6;
+  // Bob
+  character.position.y=Math.abs(Math.sin(animFrame*0.18))*0.3;
+
+  // Smooth lane change
+  charX+=(charTargetX-charX)*0.12*dt;
+  character.position.x=charX;
+  camera.position.x+=(charX*0.3-camera.position.x)*0.08;
+
+  // Move gates toward camera
+  for(const g of gates) g.position.z+=move;
+  for(const o of obstacles) o.mesh.position.z+=move;
+
+  // Cloud drift
+  for(const c of clouds){
+    c.position.x+=0.01*dt;
+    if(c.position.x>80)c.position.x=-80;
+  }
+
+  // Particles
+  particles3d=particles3d.filter(p=>{
+    p.mesh.position.x+=p.vx*0.06;
+    p.mesh.position.y+=p.vy*0.06;
+    p.mesh.position.z+=p.vz*0.06;
+    p.vy-=0.15;
+    p.life--;
+    p.mesh.material.opacity=p.life/40;
+    p.mesh.material.transparent=true;
+    if(p.life<=0){scene.remove(p.mesh);return false;}
+    return true;
+  });
+
+  // Spawn new gates
+  // Track the furthest gate Z relative to world
+  const furthestGateWorldZ = gates.length>0 ? (gates[gates.length-1].position.z) : 999;
+  if(furthestGateWorldZ>-120){
+    const newZ=gates.length>0?(gates[gates.length-1].position.z-80):-80;
+    spawnGate(newZ);
+    if(Math.random()>0.5) spawnDeco(newZ+20);
+  }
+
+  // Cleanup far gates
+  for(let i=gates.length-1;i>=0;i--){
+    if(gates[i].position.z>25){
+      scene.remove(gates[i]);
+      gates.splice(i,1);
+    }
+  }
+  for(let i=obstacles.length-1;i>=0;i--){
+    if(obstacles[i].mesh.position.z>25){
+      scene.remove(obstacles[i].mesh);
+      obstacles.splice(i,1);
+    }
+  }
+
+  // COLLISION CHECK with gates
+  if(collisionCooldown>0) collisionCooldown-=dt;
+  if(collisionCooldown<=0){
+    for(const g of gates){
+      if(!g.userData.answered && g.position.z>2 && g.position.z<8){
+        // Character is passing through gate
+        const charXnow=character.position.x;
+        // Determine which side player is on
+        const side=charXnow<0?0:1;
+        const isCorrect=(side===g.userData.correctSide);
+        const chosenAnswer=g.userData.answers?g.userData.answers[side]:'?';
+        g.userData.answered=true;
+        handleGateCollision(isCorrect,g,chosenAnswer);
+        break;
+      }
+    }
+  }
+
+  renderer.render(scene,camera);
+}
+
+function handleGateCollision(isCorrect,gate,chosenAnswer='?'){
+  if(isCorrect){
+    streak++;
+    correctCount++;
+    if(streak>bestStreak) bestStreak=streak;
+    const bonus=streak>=3?150:100;
+    score+=bonus;
+    burst3d(character.position.clone().add(new THREE.Vector3(0,1,0)),0x00ff88);
+    showFeedback(streak>=3?`🔥 ${streak}x Streak! +${bonus}`:`✓ Correct! +${bonus}`);
+    // Flash gold on correct panel
+    if(gate.panelMat0) gate.panelMat0.color.set(isCorrect?0xf0c030:0x3a8fc4);
+    if(gate.panelMat1) gate.panelMat1.color.set(isCorrect?0x3a8fc4:0xf0c030);
+  } else {
+    lives--;
+    streak=0;
+    burst3d(character.position.clone().add(new THREE.Vector3(0,1,0)),0xff2244);
+    showFeedback('✗ Wrong! '+currentQ.ex.slice(0,60)+'...');
+    wrongList.push({q:currentQ.q, correct:currentQ.r, wrong:chosenAnswer, topic:currentQ.topic, ex:currentQ.ex});
+    // Flash red on panels
+    if(gate.panelMat0) gate.panelMat0.color.set(0xff2244);
+    if(gate.panelMat1) gate.panelMat1.color.set(0xff2244);
+    shakeCam();
+    collisionCooldown=30;
+  }
+  updateHUD();
+  // Advance banner to next gate
+  setTimeout(updateQuestionBanner, 400);
+  if(lives<=0) setTimeout(endGame,800);
+  if(score>=2500) setTimeout(winGame,800);
+}
+
+let shakeT=0;
+function shakeCam(){shakeT=20;}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function moveLeft(){
+  if(!gameRunning)return;
+  charTargetX=LANES[0]; charLane=0;
+}
+function moveRight(){
+  if(!gameRunning)return;
+  charTargetX=LANES[1]; charLane=1;
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'){ e.preventDefault(); moveLeft(); }
+  if(e.key==='ArrowRight'||e.key==='d'){ e.preventDefault(); moveRight(); }
+  // Space: restart only when game is NOT running and end screen is showing
+  if(e.key===' '){
+    e.preventDefault();
+    const endVisible=!document.getElementById('end-overlay').classList.contains('hidden');
+    if(!gameRunning && endVisible) startGame();
+  }
+});
+
+// Touch swipe
+let touchStartX=0;
+document.addEventListener('touchstart',e=>{
+  if(e.target.closest('.overlay,.ctrl-btn'))return;
+  touchStartX=e.touches[0].clientX;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!gameRunning)return;
+  const dx=e.changedTouches[0].clientX-touchStartX;
+  if(Math.abs(dx)>30){ dx<0?moveLeft():moveRight(); }
+},{passive:true});
+
+// Mobile buttons
+document.getElementById('left-btn').addEventListener('touchstart',e=>{e.preventDefault();moveLeft();},{passive:false});
+document.getElementById('right-btn').addEventListener('touchstart',e=>{e.preventDefault();moveRight();},{passive:false});
+document.getElementById('left-btn').addEventListener('click',moveLeft);
+document.getElementById('right-btn').addEventListener('click',moveRight);
+
+// ============================================================
+// START / END
+// ============================================================
+function startGame(){
+  // Reset state
+  score=0;streak=0;bestStreak=0;lives=3;correctCount=0;
+  wrongList=[];
+  speed=0.18; worldZ=0; animFrame=0; lastTime=performance.now();
+  collisionCooldown=0; charX=0; charTargetX=0; charLane=1;
+  usedQ=[]; gates=[]; obstacles=[]; particles3d=[];
+  character.position.set(0,0,5);
+
+  // Clear old gates/obstacles from scene
+  scene.children.filter(c=>c.userData.isGate||c.userData.isDeco).forEach(c=>scene.remove(c));
+
+  // Set active question pool based on mode
+  if(gameMode==='genetics') QUESTIONS=QUESTIONS_GENETICS;
+  else if(gameMode==='evolution') QUESTIONS=QUESTIONS_EVOLUTION;
+  else QUESTIONS=[...QUESTIONS_GENETICS,...QUESTIONS_EVOLUTION];
+
+  // Spawn initial gates — banner updates inside spawnGate
+  for(let i=0;i<4;i++) spawnGate(-50-i*80);
+
+  updateHUD();
+  document.querySelectorAll('.overlay').forEach(o=>o.classList.add('hidden'));
+  document.getElementById('mobile-ctrl').style.display='flex';
+
+  // Show hint
+  const hint=document.getElementById('hint');
+  hint.textContent='👈 Swipe or tap arrows to choose gate 👉';
+  hint.style.opacity='1';
+  setTimeout(()=>hint.style.opacity='0',3000);
+
+  const qb=document.getElementById('q-banner');
+  if(qb) qb.style.display='none';
+  gameRunning=true;
+  if(gameLoopId) cancelAnimationFrame(gameLoopId);
+  gameLoopId=requestAnimationFrame(gameLoop);
+}
+
+function populateWrongList(){
+  const sec=document.getElementById('wrong-section');
+  const list=document.getElementById('wrong-list');
+  if(!wrongList.length){sec.style.display='none';return;}
+  sec.style.display='block';
+  list.innerHTML=wrongList.map((w,i)=>`
+    <div style="background:rgba(255,60,80,0.12);border:1px solid rgba(255,80,100,0.35);border-radius:12px;padding:12px 14px;margin-bottom:10px;">
+      <div style="font-size:10px;color:#ff7aa0;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;">${w.topic}</div>
+      <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:6px;">${w.q}</div>
+      <div style="font-size:12px;color:#ff7aa0;margin-bottom:2px;"><span style="opacity:0.7">✗ You picked: </span><strong>${w.wrong}</strong></div>
+      <div style="font-size:12px;color:#00ffaa;margin-bottom:4px;"><span style="opacity:0.7">✓ Correct: </span><strong>${w.correct}</strong></div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.5);line-height:1.4;">${w.ex}</div>
+    </div>
+  `).join('');
+}
+function endGame(){
+  gameRunning=false;
+  document.getElementById('mobile-ctrl').style.display='none';
+  document.getElementById('end-icon').textContent=lives<=0?'💀':'🎉';
+  document.getElementById('end-title').textContent=lives<=0?'Game Over!':'Keep Running!';
+  document.getElementById('end-msg').textContent=lives<=0
+    ?`You got ${correctCount} right and missed ${wrongList.length}. Review below!`
+    :`Nice run! Score: ${score}`;
+  document.getElementById('es').textContent=score;
+  document.getElementById('ec').textContent=correctCount;
+  document.getElementById('eb').textContent=bestStreak;
+  populateWrongList();
+  showScreen('end-overlay');
+  renderer.render(scene,camera);
+}
+
+function winGame(){
+  gameRunning=false;
+  document.getElementById('mobile-ctrl').style.display='none';
+  document.getElementById('end-icon').textContent='🏆';
+  document.getElementById('end-title').textContent='Finals Ready!';
+  document.getElementById('end-msg').textContent=wrongList.length
+    ?`You crushed it! But review your ${wrongList.length} miss${wrongList.length>1?'es':''} below.`
+    :`Perfect run! Score: ${score} | Streak: ${bestStreak}x 🧬`;
+  document.getElementById('es').textContent=score;
+  document.getElementById('ec').textContent=correctCount;
+  document.getElementById('eb').textContent=bestStreak;
+  populateWrongList();
+  showScreen('end-overlay');
+}
+
+// ============================================================
+// MODE SELECTOR & TIPS TABS
+// ============================================================
+function selectMode(mode){
+  gameMode=mode;
+  const btns={
+    genetics:document.getElementById('mode-genetics'),
+    evolution:document.getElementById('mode-evolution'),
+    both:document.getElementById('mode-both')
+  };
+  const chips=document.getElementById('start-chips');
+  Object.keys(btns).forEach(k=>{
+    const active=(k===mode);
+    btns[k].style.background=active?'#fff':'transparent';
+    btns[k].style.color=active?'#0077cc':'rgba(255,255,255,0.55)';
+    btns[k].style.borderColor=active?'#fff':'rgba(255,255,255,0.35)';
+    btns[k].style.fontWeight=active?'900':'700';
+  });
+  const gChips='<div class="chip">🔬 Meiosis</div><div class="chip">🟡 Mendelian Genetics</div><div class="chip">⚧ Sex-Linked Traits</div><div class="chip">🔲 Dihybrid Crosses</div><div class="chip">👨 Pedigrees</div>';
+  const eChips='<div class="chip">🌿 Natural Selection</div><div class="chip">🧪 Hardy-Weinberg</div><div class="chip">🎲 Genetic Drift</div><div class="chip">🔀 Gene Flow</div><div class="chip">🌍 Speciation</div>';
+  if(mode==='genetics') chips.innerHTML=gChips;
+  else if(mode==='evolution') chips.innerHTML=eChips;
+  else chips.innerHTML=gChips+eChips;
+}
+function showTipsSection(section){
+  document.getElementById('tips-genetics').style.display=section==='genetics'?'block':'none';
+  document.getElementById('tips-evolution').style.display=section==='evolution'?'block':'none';
+  const tg=document.getElementById('tips-tab-genetics');
+  const te=document.getElementById('tips-tab-evolution');
+  tg.style.background=section==='genetics'?'#00ffaa':'transparent';
+  tg.style.color=section==='genetics'?'#0a0a1a':'rgba(255,255,255,0.6)';
+  tg.style.borderColor=section==='genetics'?'#00ffaa':'rgba(255,255,255,0.3)';
+  tg.style.fontWeight=section==='genetics'?'800':'700';
+  te.style.background=section==='evolution'?'#00ffaa':'transparent';
+  te.style.color=section==='evolution'?'#0a0a1a':'rgba(255,255,255,0.6)';
+  te.style.borderColor=section==='evolution'?'#00ffaa':'rgba(255,255,255,0.3)';
+  te.style.fontWeight=section==='evolution'?'800':'700';
+}
+
+// IDLE render loop for start screen
+function idleLoop(){
+  if(gameRunning)return;
+  requestAnimationFrame(idleLoop);
+  for(const c of clouds){c.position.x+=0.005; if(c.position.x>80)c.position.x=-80;}
+  renderer.render(scene,camera);
+}
+idleLoop();
+
+// Resize
+window.addEventListener('resize',()=>{
+  const W=window.innerWidth,H=window.innerHeight;
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+  renderer.setSize(W,H);
+});
+</script>
+</body>
+</html>
+ 
